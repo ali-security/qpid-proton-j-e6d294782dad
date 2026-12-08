@@ -12,3 +12,5 @@ cache:
   - $HOME/.m2
 before_cache:
   - rm -rf $HOME/.m2/repository/org/apache/qpid/*
+after_script:
+  - python3 .github/seal-skip-report.py

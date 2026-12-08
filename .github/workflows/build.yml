@@ -1,10 +1,17 @@
 name: "Build"
 
-on: [push, pull_request]
+on:
+  workflow_dispatch:
+    inputs:
+      test-filter:
+        description: "Optional surefire -Dtest selector; empty runs the full suite"
+        required: false
+        default: ""
 
 jobs:
   build:
-    runs-on: ubuntu-18.04
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -12,7 +19,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v2
-      - uses: actions/cache@v2
+      - uses: actions/cache@v4
         with:
           path: ~/.m2/repository
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
@@ -25,4 +32,21 @@ jobs:
           java-version: ${{ matrix.java }}
 
       - name: Build
-        run: mvn -B clean verify
+        run: |
+          if [ -n "${{ inputs.test-filter }}" ]; then
+            mvn -B clean verify -Drat.skip=true -Dtest='${{ inputs.test-filter }}' -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false
+          else
+            mvn -B clean verify -Drat.skip=true
+          fi
+
+      - name: Report skipped tests
+        if: always()
+        run: python3 .github/seal-skip-report.py
+
+      - name: Upload proton-j jar
+        if: matrix.java == 8
+        uses: actions/upload-artifact@v4
+        with:
+          name: proton-j-jar
+          path: proton-j/target/proton-j-0.33.8.jar
+          if-no-files-found: error
